@@ -3,11 +3,6 @@ package school.sptech;
 import school.sptech.exception.CandidatoInvalidoException;
 import school.sptech.exception.InscricaoDraftInvalidaException;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.DriverManager;
@@ -67,21 +62,6 @@ public class ConexaoBanco {
 
     public Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, usuario, senha);
-    }
-
-    public void inicializarBanco() {
-        String sqlSemComentarios = removerComentariosLinha(carregarSchemaSql());
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
-            for (String comando : sqlSemComentarios.split(";")) {
-                String trimmed = comando.trim();
-                if (!trimmed.isEmpty()) {
-                    stmt.execute(trimmed);
-                }
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Erro ao inicializar o banco de dados: " + e.getMessage(), e);
-        }
     }
 
     public Long salvarCandidato(Candidato candidato) {
@@ -303,30 +283,5 @@ public class ConexaoBanco {
             inscricao.adicionarMes();
         }
         return inscricao;
-    }
-
-    private String carregarSchemaSql() {
-        try (InputStream is = ConexaoBanco.class.getResourceAsStream("/schema.sql")) {
-            if (is != null) {
-                return new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            }
-            Path localPath = Path.of("database", "schema.sql");
-            if (Files.exists(localPath)) {
-                return Files.readString(localPath, StandardCharsets.UTF_8);
-            }
-            throw new IllegalStateException("Arquivo schema.sql não encontrado no classpath nem em database/schema.sql.");
-        } catch (IOException e) {
-            throw new IllegalStateException("Erro ao ler schema.sql: " + e.getMessage(), e);
-        }
-    }
-
-    private String removerComentariosLinha(String sql) {
-        StringBuilder sb = new StringBuilder();
-        for (String linha : sql.split("\\R")) {
-            if (!linha.trim().startsWith("--")) {
-                sb.append(linha).append('\n');
-            }
-        }
-        return sb.toString();
     }
 }

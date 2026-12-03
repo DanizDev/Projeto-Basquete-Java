@@ -5,6 +5,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import school.sptech.exception.CandidatoInvalidoException;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -22,11 +29,30 @@ class DatabasePersistenceTest {
     private ConexaoBanco banco;
 
     @BeforeEach
-    void setup() {
+    void setup() throws IOException, SQLException {
         String dbName = "draft_test_" + UUID.randomUUID().toString().replace("-", "");
         String url = "jdbc:h2:mem:" + dbName + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
         banco = new ConexaoBanco(url, "sa", "");
-        banco.inicializarBanco();
+        executarScriptSchema();
+    }
+
+    private void executarScriptSchema() throws IOException, SQLException {
+        String sql = Files.readString(Path.of("database", "schema.sql"), StandardCharsets.UTF_8);
+        StringBuilder semComentarios = new StringBuilder();
+        for (String linha : sql.split("\\R")) {
+            if (!linha.trim().startsWith("--")) {
+                semComentarios.append(linha).append('\n');
+            }
+        }
+        try (Connection conn = banco.getConnection();
+             Statement stmt = conn.createStatement()) {
+            for (String comando : semComentarios.toString().split(";")) {
+                String trimmed = comando.trim();
+                if (!trimmed.isEmpty()) {
+                    stmt.execute(trimmed);
+                }
+            }
+        }
     }
 
     @Test

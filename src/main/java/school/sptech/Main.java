@@ -32,8 +32,11 @@ public class Main {
 
     private void executar() {
         exibirBanner();
-        banco.inicializarBanco();
-        carregarDadosDoBanco();
+        try {
+            carregarDadosDoBanco();
+        } catch (IllegalStateException e) {
+            System.out.println("⚠️ Não foi possível carregar dados do banco (execute o script SQL de criação das tabelas primeiro): " + e.getMessage());
+        }
         if (prospectos.isEmpty() && comissao.getInscricoes().isEmpty()) {
             perguntarModoPartidaRapida();
         }
