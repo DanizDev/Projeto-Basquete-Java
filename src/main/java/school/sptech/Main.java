@@ -1,8 +1,5 @@
 package school.sptech;
 
-import school.sptech.dao.CandidatoDao;
-import school.sptech.dao.DatabaseConnection;
-import school.sptech.dao.InscricaoDraftDao;
 import school.sptech.exception.CandidatoInvalidoException;
 import school.sptech.exception.InscricaoDraftInvalidaException;
 import school.sptech.exception.PontuacaoInvalidaException;
@@ -26,9 +23,7 @@ public class Main {
     private final ComissaoDraft comissao = new ComissaoDraft("Liga Nacional de Basquete", "LNB-2026");
     private final Map<String, Candidato> prospectos = new LinkedHashMap<>();
     private final Scanner scanner = new Scanner(System.in);
-    private final DatabaseConnection databaseConnection = new DatabaseConnection();
-    private final CandidatoDao candidatoDao = new CandidatoDao(databaseConnection);
-    private final InscricaoDraftDao inscricaoDao = new InscricaoDraftDao(databaseConnection, candidatoDao);
+    private final ConexaoBanco banco = new ConexaoBanco();
     private int mesAtual = 0;
 
     public static void main(String[] args) {
@@ -37,7 +32,7 @@ public class Main {
 
     private void executar() {
         exibirBanner();
-        databaseConnection.inicializarBanco();
+        banco.inicializarBanco();
         carregarDadosDoBanco();
         if (prospectos.isEmpty() && comissao.getInscricoes().isEmpty()) {
             perguntarModoPartidaRapida();
@@ -78,12 +73,12 @@ public class Main {
     }
 
     private void carregarDadosDoBanco() {
-        List<Candidato> candidatosSalvos = candidatoDao.listarTodos();
+        List<Candidato> candidatosSalvos = banco.listarCandidatos();
         for (Candidato candidato : candidatosSalvos) {
             prospectos.put(candidato.getDocumento(), candidato);
         }
 
-        List<InscricaoDraft> inscricoesSalvas = inscricaoDao.listarTodas();
+        List<InscricaoDraft> inscricoesSalvas = banco.listarInscricoes();
         for (InscricaoDraft inscricaoSalva : inscricoesSalvas) {
             Candidato candidato = inscricaoSalva.getCandidato();
             prospectos.putIfAbsent(candidato.getDocumento(), candidato);
@@ -135,27 +130,27 @@ public class Main {
         prospectos.put(ala.getDocumento(), ala);
         prospectos.put(pivo.getDocumento(), pivo);
 
-        candidatoDao.salvar(armador);
-        candidatoDao.salvar(ala);
-        candidatoDao.salvar(pivo);
+        banco.salvarCandidato(armador);
+        banco.salvarCandidato(ala);
+        banco.salvarCandidato(pivo);
 
         comissao.registrarInscricao(
                 new AvaliacaoTemporadaUniversitaria(
                         "Jogos Universitários - Armador", 0.10, NivelConferencia.HIGH_MAJOR),
                 armador, 82.0);
-        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+        banco.salvarInscricao(comissao.getInscricoes().getLast());
 
         comissao.registrarInscricao(
                 new AvaliacaoCombine(
                         "Treino Físico e Peneira (Combine) - Ala", 0.15, 8.0, 2.5),
                 ala, 80.0);
-        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+        banco.salvarInscricao(comissao.getInscricoes().getLast());
 
         comissao.registrarInscricao(
                 new AvaliacaoTemporadaUniversitaria(
                         "Liga Internacional - Pivô", 0.12, NivelConferencia.INTERNACIONAL),
                 pivo, 85.0);
-        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+        banco.salvarInscricao(comissao.getInscricoes().getLast());
 
         System.out.println("\n✅ Partida Rápida carregada! 3 prospectos prontos para acompanhamento de olheiros:");
         System.out.println("   - Doc 101: Lucas Andrade (Armador) | Desempenho em Jogos Universitários | Nota Inicial: 82,00");
@@ -188,7 +183,7 @@ public class Main {
         LocalDate dataNascimento = lerData("Data de nascimento (dd/MM/yyyy): ");
 
         Candidato candidato = new Candidato(nome, documento, email, dataNascimento);
-        candidatoDao.salvar(candidato);
+        banco.salvarCandidato(candidato);
         prospectos.put(candidato.getDocumento(), candidato);
         System.out.printf("✅ Prospecto '%s' (doc: %s) cadastrado com sucesso!%n",
                 candidato.getNome(), candidato.getDocumento());
@@ -226,7 +221,7 @@ public class Main {
 
         Double notaInicial = lerDouble("Nota Inicial do Prospecto (ex: 80): ");
         comissao.registrarInscricao(avaliacao, candidato, notaInicial);
-        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+        banco.salvarInscricao(comissao.getInscricoes().getLast());
 
         System.out.printf("✅ Inscrição registrada para '%s' em '%s'.%n",
                 candidato.getNome(), avaliacao.getDescricao());
@@ -255,7 +250,7 @@ public class Main {
 
         mesAtual++;
         comissao.avancarMesGeral();
-        inscricaoDao.avancarMesGeral();
+        banco.avancarMesGeral();
 
         System.out.printf("%n📅 1 mês de treinos e jogos concluído! (Mês atual: %d)%n", mesAtual);
         if (inscricoes.isEmpty()) {

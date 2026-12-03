@@ -3,9 +3,6 @@ package school.sptech;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import school.sptech.dao.CandidatoDao;
-import school.sptech.dao.DatabaseConnection;
-import school.sptech.dao.InscricaoDraftDao;
 import school.sptech.exception.CandidatoInvalidoException;
 
 import java.time.LocalDate;
@@ -19,21 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("Testes de persistência em banco H2 (DAOs)")
+@DisplayName("Testes de persistência JDBC em banco H2 (ConexaoBanco)")
 class DatabasePersistenceTest {
 
-    private DatabaseConnection db;
-    private CandidatoDao candidatoDao;
-    private InscricaoDraftDao inscricaoDao;
+    private ConexaoBanco banco;
 
     @BeforeEach
     void setup() {
         String dbName = "draft_test_" + UUID.randomUUID().toString().replace("-", "");
         String url = "jdbc:h2:mem:" + dbName + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
-        db = new DatabaseConnection(url, "sa", "");
-        db.inicializarBanco();
-        candidatoDao = new CandidatoDao(db);
-        inscricaoDao = new InscricaoDraftDao(db, candidatoDao);
+        banco = new ConexaoBanco(url, "sa", "");
+        banco.inicializarBanco();
     }
 
     @Test
@@ -42,25 +35,25 @@ class DatabasePersistenceTest {
         Candidato lucas = new Candidato("Lucas Andrade", "101", "lucas@draft.com", LocalDate.of(2005, 3, 15));
         Candidato mateo = new Candidato("Mateo Silva", "102", "mateo@draft.com", LocalDate.of(2004, 8, 10));
 
-        Long id1 = candidatoDao.salvar(lucas);
-        Long id2 = candidatoDao.salvar(mateo);
+        Long id1 = banco.salvarCandidato(lucas);
+        Long id2 = banco.salvarCandidato(mateo);
 
         assertNotNull(id1);
         assertNotNull(id2);
 
-        List<Candidato> todos = candidatoDao.listarTodos();
+        List<Candidato> todos = banco.listarCandidatos();
         assertEquals(2, todos.size());
         assertEquals("Lucas Andrade", todos.get(0).getNome());
         assertEquals("Mateo Silva", todos.get(1).getNome());
 
-        Optional<Candidato> encontrado = candidatoDao.buscarPorDocumento("101");
+        Optional<Candidato> encontrado = banco.buscarCandidatoPorDocumento("101");
         assertTrue(encontrado.isPresent());
         assertEquals("lucas@draft.com", encontrado.get().getEmail());
 
-        assertTrue(candidatoDao.buscarPorDocumento("999").isEmpty());
+        assertTrue(banco.buscarCandidatoPorDocumento("999").isEmpty());
 
         Candidato duplicado = new Candidato("Outro Jogador", "101", "outro@draft.com", LocalDate.of(2005, 1, 1));
-        assertThrows(CandidatoInvalidoException.class, () -> candidatoDao.salvar(duplicado));
+        assertThrows(CandidatoInvalidoException.class, () -> banco.salvarCandidato(duplicado));
     }
 
     @Test
@@ -74,10 +67,10 @@ class DatabasePersistenceTest {
         AvaliacaoCombine combine = new AvaliacaoCombine(
                 "Combine Oficial", 0.20, 8.0, 2.5);
 
-        inscricaoDao.salvar(new InscricaoDraft(80.0, lucas, temporada));
-        inscricaoDao.salvar(new InscricaoDraft(80.0, mateo, combine));
+        banco.salvarInscricao(new InscricaoDraft(80.0, lucas, temporada));
+        banco.salvarInscricao(new InscricaoDraft(80.0, mateo, combine));
 
-        List<InscricaoDraft> todas = inscricaoDao.listarTodas();
+        List<InscricaoDraft> todas = banco.listarInscricoes();
         assertEquals(2, todas.size());
 
         InscricaoDraft iTemporada = todas.get(0);
@@ -91,11 +84,11 @@ class DatabasePersistenceTest {
         assertEquals(8.0, combineReconstruida.getNotaFisica(), 0.0001);
         assertEquals(2.5, combineReconstruida.getBonusMensalTreino(), 0.0001);
 
-        List<InscricaoDraft> porDoc = inscricaoDao.buscarPorDocumento("102");
+        List<InscricaoDraft> porDoc = banco.buscarInscricoesPorDocumento("102");
         assertEquals(1, porDoc.size());
         assertEquals("Mateo Silva", porDoc.getFirst().getCandidato().getNome());
 
-        List<InscricaoDraft> apenasTemporada = inscricaoDao.listarTemporadaUniversitaria();
+        List<InscricaoDraft> apenasTemporada = banco.listarTemporadaUniversitaria();
         assertEquals(1, apenasTemporada.size());
         assertEquals("101", apenasTemporada.getFirst().getCandidato().getDocumento());
     }
@@ -106,16 +99,16 @@ class DatabasePersistenceTest {
         Candidato lucas = new Candidato("Lucas Andrade", "101", "lucas@draft.com", LocalDate.of(2005, 3, 15));
         Candidato mateo = new Candidato("Mateo Silva", "102", "mateo@draft.com", LocalDate.of(2004, 8, 10));
 
-        inscricaoDao.salvar(new InscricaoDraft(
+        banco.salvarInscricao(new InscricaoDraft(
                 80.0, lucas, new AvaliacaoTemporadaUniversitaria("NCAA", 0.10, NivelConferencia.HIGH_MAJOR)));
-        inscricaoDao.salvar(new InscricaoDraft(
+        banco.salvarInscricao(new InscricaoDraft(
                 80.0, mateo, new AvaliacaoCombine("Combine", 0.20, 8.0, 2.5)));
 
-        inscricaoDao.avancarMesGeral();
-        inscricaoDao.avancarMesGeral();
-        inscricaoDao.avancarMesGeral();
+        banco.avancarMesGeral();
+        banco.avancarMesGeral();
+        banco.avancarMesGeral();
 
-        List<InscricaoDraft> reconstruidas = inscricaoDao.listarTodas();
+        List<InscricaoDraft> reconstruidas = banco.listarInscricoes();
         assertEquals(2, reconstruidas.size());
 
         InscricaoDraft temp = reconstruidas.get(0);
