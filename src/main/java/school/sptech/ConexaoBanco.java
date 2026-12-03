@@ -15,14 +15,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Conexão JDBC simples e operações de persistência para o banco Projeto-Basquete.
- */
+
 public class ConexaoBanco {
 
     private static final String URL_PADRAO =
-            "jdbc:h2:file:./data/Projeto-Basquete;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE";
-    private static final String USUARIO_PADRAO = "sa";
+            "jdbc:mysql://localhost:3306/ProjetoBasquete";
+    private static final String USUARIO_PADRAO = "root";
     private static final String SENHA_PADRAO = "";
 
     private static final String TIPO_TEMPORADA = "TEMPORADA_UNIVERSITARIA";

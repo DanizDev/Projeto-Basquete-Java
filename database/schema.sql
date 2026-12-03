@@ -1,6 +1,3 @@
--- Script de criação do banco de dados `Projeto-Basquete` (Simulador de Draft de Basquete)
--- Compatível com MySQL e H2 (MODE=MySQL)
-
 CREATE TABLE IF NOT EXISTS candidato (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(120) NOT NULL,
