@@ -1,4 +1,4 @@
--- Script de criação do banco de dados do Simulador de Draft de Basquete
+-- Script de criação do banco de dados `Projeto-Basquete` (Simulador de Draft de Basquete)
 -- Compatível com MySQL e H2 (MODE=MySQL)
 
 CREATE TABLE IF NOT EXISTS candidato (

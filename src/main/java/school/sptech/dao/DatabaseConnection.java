@@ -16,7 +16,7 @@ import java.sql.Statement;
 public class DatabaseConnection {
 
     private static final String DEFAULT_URL =
-            "jdbc:h2:file:./data/draft_basquete;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE";
+            "jdbc:h2:file:./data/Projeto-Basquete;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE";
     private static final String DEFAULT_USER = "sa";
     private static final String DEFAULT_PASSWORD = "";
 
