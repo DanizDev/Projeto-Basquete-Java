@@ -1,0 +1,85 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam linetype ortho
+skinparam groupInheritance 2
+skinparam nodesep 75
+skinparam ranksep 90
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam arrowColor black
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+hide circle
+hide empty methods
+
+together {
+    enum NivelConferencia <<enumerated>> {
+        HIGH_MAJOR
+        MID_MAJOR
+        INTERNACIONAL
+        --
+        - fatorCompetitivo: Double
+    }
+    class AvaliacaoTemporadaUniversitaria {
+        - nivelConferencia: NivelConferencia
+        --
+        + calcularPontuacaoBruta(pontuacaoBase: Double, meses: Integer): Double
+    }
+}
+
+abstract class AvaliacaoDraft {
+    - descricao: String
+    - taxaDescontoRisco: Double
+    --
+    + {abstract} calcularPontuacaoBruta(pontuacaoBase: Double, meses: Integer): Double
+    + calcularDescontoRisco(pontuacaoBase: Double, meses: Integer): Double
+    + calcularPontuacaoLiquida(pontuacaoBase: Double, meses: Integer): Double
+}
+
+class AvaliacaoCombine {
+    - notaFisica: Double
+    - bonusMensalTreino: Double
+    --
+    + calcularPontuacaoBruta(pontuacaoBase: Double, meses: Integer): Double
+    + calcularIndiceFisico(pontuacaoBase: Double): Double
+}
+
+class InscricaoDraft {
+    - pontuacaoBase: Double
+    - mesesObservacao: Integer
+    --
+    + adicionarMes(): void
+    + calcularPontuacaoBruta(): Double
+    + calcularDescontoRisco(): Double
+    + calcularPontuacaoLiquida(): Double
+}
+
+class ComissaoDraft {
+    - nomeLiga: String
+    - codigoRegistro: String
+    --
+    + registrarInscricao(avaliacao: AvaliacaoDraft, candidato: Candidato, pontuacaoBase: Double): void
+    + avancarMesGeral(): void
+    + buscarPorDocumento(documento: String): List<InscricaoDraft>
+    + calcularPontuacaoTotalComissao(): Double
+    + calcularPontuacaoLiquidaCandidato(documento: String): Double
+    + buscarAvaliacoesTemporadaUniversitaria(): List<InscricaoDraft>
+}
+
+class Candidato {
+    - nome: String
+    - documento: String
+    - email: String
+    - dataNascimento: LocalDate
+}
+
+NivelConferencia -[hidden]right- AvaliacaoTemporadaUniversitaria
+NivelConferencia "1 " -right-o " 0..*" AvaliacaoTemporadaUniversitaria
+AvaliacaoDraft <|-- AvaliacaoTemporadaUniversitaria
+AvaliacaoDraft <|-- AvaliacaoCombine
+AvaliacaoDraft "1 " -right-o " 0..*" InscricaoDraft
+InscricaoDraft "0..*" -up-* "1   " ComissaoDraft
+InscricaoDraft "0..*   " o-down- "1" Candidato
+@enduml
