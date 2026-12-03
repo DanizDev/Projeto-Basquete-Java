@@ -1,5 +1,8 @@
 package school.sptech;
 
+import school.sptech.dao.CandidatoDao;
+import school.sptech.dao.DatabaseConnection;
+import school.sptech.dao.InscricaoDraftDao;
 import school.sptech.exception.CandidatoInvalidoException;
 import school.sptech.exception.InscricaoDraftInvalidaException;
 import school.sptech.exception.PontuacaoInvalidaException;
@@ -23,6 +26,9 @@ public class Main {
     private final ComissaoDraft comissao = new ComissaoDraft("Liga Nacional de Basquete", "LNB-2026");
     private final Map<String, Candidato> prospectos = new LinkedHashMap<>();
     private final Scanner scanner = new Scanner(System.in);
+    private final DatabaseConnection databaseConnection = new DatabaseConnection();
+    private final CandidatoDao candidatoDao = new CandidatoDao(databaseConnection);
+    private final InscricaoDraftDao inscricaoDao = new InscricaoDraftDao(databaseConnection, candidatoDao);
     private int mesAtual = 0;
 
     public static void main(String[] args) {
@@ -31,7 +37,11 @@ public class Main {
 
     private void executar() {
         exibirBanner();
-        perguntarModoPartidaRapida();
+        databaseConnection.inicializarBanco();
+        carregarDadosDoBanco();
+        if (prospectos.isEmpty() && comissao.getInscricoes().isEmpty()) {
+            perguntarModoPartidaRapida();
+        }
         boolean executando = true;
 
         while (executando && scanner.hasNextLine()) {
@@ -61,7 +71,34 @@ public class Main {
                 System.out.println("❌ Data inválida. Utilize o formato dd/MM/yyyy (ex: 15/03/2005).");
             } catch (NumberFormatException e) {
                 System.out.println("❌ Valor numérico inválido. Informe um número válido (ex: 80 ou 0.10).");
+            } catch (IllegalStateException e) {
+                System.out.println("❌ Erro no banco de dados: " + e.getMessage());
             }
+        }
+    }
+
+    private void carregarDadosDoBanco() {
+        List<Candidato> candidatosSalvos = candidatoDao.listarTodos();
+        for (Candidato candidato : candidatosSalvos) {
+            prospectos.put(candidato.getDocumento(), candidato);
+        }
+
+        List<InscricaoDraft> inscricoesSalvas = inscricaoDao.listarTodas();
+        for (InscricaoDraft inscricaoSalva : inscricoesSalvas) {
+            Candidato candidato = inscricaoSalva.getCandidato();
+            prospectos.putIfAbsent(candidato.getDocumento(), candidato);
+            comissao.registrarInscricao(
+                    inscricaoSalva.getAvaliacao(), candidato, inscricaoSalva.getPontuacaoBase());
+            InscricaoDraft registrada = comissao.getInscricoes().getLast();
+            for (int i = 0; i < inscricaoSalva.getMesesObservacao(); i++) {
+                registrada.adicionarMes();
+            }
+            mesAtual = Math.max(mesAtual, inscricaoSalva.getMesesObservacao());
+        }
+
+        if (!prospectos.isEmpty() || !comissao.getInscricoes().isEmpty()) {
+            System.out.printf("📦 Dados carregados do banco de dados: %d prospecto(s) e %d inscrição(ões) (mês atual: %d).%n",
+                    prospectos.size(), comissao.getInscricoes().size(), mesAtual);
         }
     }
 
@@ -98,18 +135,27 @@ public class Main {
         prospectos.put(ala.getDocumento(), ala);
         prospectos.put(pivo.getDocumento(), pivo);
 
+        candidatoDao.salvar(armador);
+        candidatoDao.salvar(ala);
+        candidatoDao.salvar(pivo);
+
         comissao.registrarInscricao(
                 new AvaliacaoTemporadaUniversitaria(
                         "Jogos Universitários - Armador", 0.10, NivelConferencia.HIGH_MAJOR),
                 armador, 82.0);
+        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+
         comissao.registrarInscricao(
                 new AvaliacaoCombine(
                         "Treino Físico e Peneira (Combine) - Ala", 0.15, 8.0, 2.5),
                 ala, 80.0);
+        inscricaoDao.salvar(comissao.getInscricoes().getLast());
+
         comissao.registrarInscricao(
                 new AvaliacaoTemporadaUniversitaria(
                         "Liga Internacional - Pivô", 0.12, NivelConferencia.INTERNACIONAL),
                 pivo, 85.0);
+        inscricaoDao.salvar(comissao.getInscricoes().getLast());
 
         System.out.println("\n✅ Partida Rápida carregada! 3 prospectos prontos para acompanhamento de olheiros:");
         System.out.println("   - Doc 101: Lucas Andrade (Armador) | Desempenho em Jogos Universitários | Nota Inicial: 82,00");
@@ -142,6 +188,7 @@ public class Main {
         LocalDate dataNascimento = lerData("Data de nascimento (dd/MM/yyyy): ");
 
         Candidato candidato = new Candidato(nome, documento, email, dataNascimento);
+        candidatoDao.salvar(candidato);
         prospectos.put(candidato.getDocumento(), candidato);
         System.out.printf("✅ Prospecto '%s' (doc: %s) cadastrado com sucesso!%n",
                 candidato.getNome(), candidato.getDocumento());
@@ -179,6 +226,7 @@ public class Main {
 
         Double notaInicial = lerDouble("Nota Inicial do Prospecto (ex: 80): ");
         comissao.registrarInscricao(avaliacao, candidato, notaInicial);
+        inscricaoDao.salvar(comissao.getInscricoes().getLast());
 
         System.out.printf("✅ Inscrição registrada para '%s' em '%s'.%n",
                 candidato.getNome(), avaliacao.getDescricao());
@@ -207,6 +255,7 @@ public class Main {
 
         mesAtual++;
         comissao.avancarMesGeral();
+        inscricaoDao.avancarMesGeral();
 
         System.out.printf("%n📅 1 mês de treinos e jogos concluído! (Mês atual: %d)%n", mesAtual);
         if (inscricoes.isEmpty()) {
